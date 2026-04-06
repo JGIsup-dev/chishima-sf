@@ -127,6 +127,20 @@
   .rel-desc{margin-left:auto;font-size:.76rem;color:var(--text-light)}
   .sr{opacity:0;transform:translateY(24px);transition:opacity .5s ease,transform .5s ease}
   .sr.vis{opacity:1;transform:none}
+  /* Password screen */
+  .pw-screen{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.5rem}
+  .pw-screen.hidden{display:none}
+  .pw-box{background:var(--card-bg);border-radius:16px;padding:2.5rem;box-shadow:0 8px 40px rgba(0,0,0,.12);text-align:center;max-width:380px;width:90%}
+  .pw-box h2{font-size:1.3rem;font-weight:900;margin-bottom:.3rem}
+  .pw-box p{font-size:.85rem;color:var(--text-light);margin-bottom:1.5rem}
+  .pw-input{width:100%;padding:12px 16px;border:2px solid #ddd;border-radius:10px;font-size:1rem;text-align:center;letter-spacing:.3em;outline:none;transition:border-color .2s;font-family:inherit}
+  .pw-input:focus{border-color:var(--contract)}
+  .pw-input.error{border-color:#e74c3c;animation:shake .4s}
+  .pw-btn{margin-top:1rem;width:100%;padding:12px;border:none;border-radius:10px;background:var(--contract);color:#fff;font-size:.95rem;font-weight:700;cursor:pointer;transition:background .2s;font-family:inherit}
+  .pw-btn:hover{background:#C09530}
+  .pw-error{color:#e74c3c;font-size:.8rem;margin-top:.5rem;min-height:1.2em}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+
   @media(max-width:860px){
     .three-wrap{height:400px}
     .lbl{font-size:.65rem!important;padding:5px 10px}
@@ -138,6 +152,17 @@
 </style>
 </head>
 <body>
+
+<!-- PASSWORD SCREEN -->
+<div class="pw-screen" id="pwScreen">
+  <div class="pw-box">
+    <h2>千島エンタープライズ</h2>
+    <p>不動産管理システム データ構造ガイド</p>
+    <input type="password" class="pw-input" id="pwInput" placeholder="パスワードを入力" autocomplete="off">
+    <button class="pw-btn" id="pwBtn">ログイン</button>
+    <div class="pw-error" id="pwError"></div>
+  </div>
+</div>
 
 <nav>
   <div class="logo">千島エンタープライズ <span>不動産管理システム</span></div>
@@ -584,6 +609,30 @@ window.addEventListener('resize', () => {
   renderer.setSize(w, h);
   dirty = true;
 });
+</script>
+
+<!-- ==================== PASSWORD CHECK ==================== -->
+<script>
+(function(){
+  var screen=document.getElementById('pwScreen');
+  var input=document.getElementById('pwInput');
+  var btn=document.getElementById('pwBtn');
+  var err=document.getElementById('pwError');
+  if(sessionStorage.getItem('pw_ok')==='1'){screen.classList.add('hidden');return;}
+  function check(){
+    if(input.value==='1234'){
+      sessionStorage.setItem('pw_ok','1');
+      screen.classList.add('hidden');
+    } else {
+      err.textContent='パスワードが違います';
+      input.classList.add('error');
+      setTimeout(function(){input.classList.remove('error')},400);
+    }
+  }
+  btn.addEventListener('click',check);
+  input.addEventListener('keydown',function(e){if(e.key==='Enter')check()});
+  input.focus();
+})();
 </script>
 
 <!-- ==================== MODAL & SCROLL (non-module) ==================== -->
