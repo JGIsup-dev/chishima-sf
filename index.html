@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>千島エンタープライズ｜不動産管理システム データ構造図</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --land:#8B7355;--land-use:#5E9B4B;--land-val:#D4874E;
+    --bldg:#5A5A5A;--contract:#D4A843;--contract-glow:rgba(212,168,67,.35);
+    --maint:#4A7FB5;--equip:#3A6FA0;--account:#7B5EA7;
+    --bg:#F5F2EC;--text:#2C2C2C;--text-light:#666;
+    --card-bg:#fff;--shadow:rgba(0,0,0,.1);
+  }
+  html{scroll-behavior:smooth}
+  body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);line-height:1.8;overflow-x:hidden}
+
+  nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(245,242,236,.95);backdrop-filter:blur(10px);border-bottom:1px solid rgba(0,0,0,.08);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:56px}
+  nav .logo{font-weight:700;font-size:.95rem}
+  nav .logo span{color:var(--contract)}
+  nav ul{list-style:none;display:flex;gap:1.5rem}
+  nav a{text-decoration:none;color:var(--text-light);font-size:.82rem;font-weight:500;transition:color .3s}
+  nav a:hover{color:var(--contract)}
+
+  .hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 1rem 2rem;position:relative}
+  .hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 70%,rgba(212,168,67,.06) 0%,transparent 60%);pointer-events:none}
+  .hero-title{text-align:center;margin-bottom:1rem;z-index:2}
+  .hero-title h1{font-size:1.9rem;font-weight:900;letter-spacing:.04em;margin-bottom:.4rem}
+  .hero-title .accent{color:var(--contract)}
+  .hero-title p{font-size:.95rem;color:var(--text-light)}
+
+  /* Three.js wrapper */
+  .three-wrap{position:relative;width:860px;max-width:100%;height:500px;margin:0 auto;z-index:2}
+  .three-wrap canvas{display:block;width:100%!important;height:100%!important;border-radius:12px}
+
+  /* Label bar — OUTSIDE the 3D scene, always visible */
+  .label-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:860px;margin:1.2rem auto 0;z-index:2;position:relative}
+  .lbl{padding:8px 16px;border-radius:12px;font-size:.82rem;font-weight:700;color:#fff;cursor:pointer;transition:all .25s;box-shadow:0 2px 8px rgba(0,0,0,.12);display:flex;align-items:center;gap:6px;user-select:none;border:3px solid transparent}
+  .lbl:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+  .lbl.active{border-color:#fff;transform:translateY(-3px)}
+  .lbl .ic{font-size:1.05rem}
+  .lbl-land{background:var(--land)}
+  .lbl-land-use{background:var(--land-use)}
+  .lbl-land-val{background:var(--land-val)}
+  .lbl-bldg{background:var(--bldg)}
+  .lbl-room{background:#B89A6A}
+  .lbl-contract{background:var(--contract)}
+  .lbl-account{background:var(--account)}
+  .lbl-maint{background:var(--maint)}
+  .lbl-equip{background:var(--equip)}
+
+  .hero-hint{text-align:center;font-size:.82rem;color:var(--text-light);margin-top:.8rem;z-index:2}
+
+  /* Tooltip on 3D hover */
+  .tooltip3d{position:absolute;padding:6px 14px;border-radius:8px;font-size:.8rem;font-weight:700;color:#fff;white-space:nowrap;pointer-events:none;z-index:30;opacity:0;transition:opacity .15s;box-shadow:0 3px 12px rgba(0,0,0,.2);display:flex;align-items:center;gap:5px}
+  .tooltip3d.show{opacity:1}
+  .tooltip3d .tip-sub{font-weight:400;font-size:.7rem;opacity:.8;margin-left:4px}
+
+  /* ===== SECTIONS (unchanged) ===== */
+  section{padding:4.5rem 2rem;max-width:1000px;margin:0 auto}
+  .sec-head{margin-bottom:2.2rem}
+  .sec-head h2{font-size:1.5rem;font-weight:900;display:flex;align-items:center;gap:.5rem;margin-bottom:.3rem}
+  .sec-head h2 .n{background:var(--contract);color:#fff;width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0}
+  .sec-head p{font-size:.92rem;color:var(--text-light);padding-left:2.8rem}
+  .obj-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1.1rem}
+  .ocard{background:var(--card-bg);border-radius:14px;padding:1.4rem;box-shadow:0 2px 10px var(--shadow);border-left:5px solid;transition:transform .2s,box-shadow .2s}
+  .ocard:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+  .ocard .oc-ic{font-size:1.6rem;margin-bottom:.4rem}
+  .ocard h3{font-size:1rem;font-weight:700;margin-bottom:.2rem}
+  .ocard .oc-sub{font-size:.73rem;color:var(--text-light);margin-bottom:.5rem}
+  .ocard p{font-size:.84rem;color:var(--text-light)}
+  .ocard.c-land{border-color:var(--land)}.ocard.c-land-use{border-color:var(--land-use)}
+  .ocard.c-land-val{border-color:var(--land-val)}.ocard.c-account{border-color:var(--account)}
+  .ocard.c-bldg{border-color:var(--bldg)}.ocard.c-room{border-color:#B89A6A}
+  .ocard.c-contract{border-color:var(--contract)}.ocard.c-maint{border-color:var(--maint)}
+  .ocard.c-equip{border-color:var(--equip)}
+  .merit-grid{display:grid;grid-template-columns:1fr 50px 1fr;gap:1rem;align-items:stretch;margin-bottom:2.5rem}
+  .mbox{background:var(--card-bg);border-radius:14px;padding:1.5rem;box-shadow:0 2px 10px var(--shadow)}
+  .mbox h3{font-size:.95rem;font-weight:700;margin-bottom:.8rem;display:flex;align-items:center;gap:.4rem}
+  .mbox ul{list-style:none}.mbox li{padding:.3rem 0;font-size:.86rem;color:var(--text-light);display:flex;align-items:flex-start;gap:.4rem}
+  .mbox.before{border:2px solid #ddd}.mbox.before li::before{content:'△';color:#bbb;flex-shrink:0}
+  .mbox.after{border:2px solid var(--contract)}.mbox.after li::before{content:'◎';color:var(--contract);flex-shrink:0}
+  .m-arrow{display:flex;align-items:center;justify-content:center;font-size:2rem;color:var(--contract);font-weight:700}
+  .dir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem}
+  .dir-card{background:var(--card-bg);border-radius:12px;padding:1.1rem;box-shadow:0 2px 8px var(--shadow);text-align:center}
+  .dir-from{font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-block;margin-bottom:.3rem;color:#fff}
+  .dir-arrow{font-size:1.1rem;color:var(--contract);margin:.2rem 0}
+  .dir-to{font-size:.8rem;color:var(--text-light)}
+  .rpt-list{display:flex;flex-direction:column;gap:.7rem}
+  .rpt{background:var(--card-bg);border-radius:12px;padding:1rem 1.3rem;box-shadow:0 2px 8px var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:1rem;transition:transform .2s}
+  .rpt:hover{transform:translateX(4px)}
+  .rpt-info{display:flex;align-items:center;gap:.8rem}
+  .rpt-icon{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:#fff;flex-shrink:0}
+  .rpt-info h4{font-size:.9rem;font-weight:600}
+  .rpt-desc{font-size:.76rem;color:var(--text-light)}
+  .rpt-link{background:var(--contract);color:#fff;text-decoration:none;padding:7px 14px;border-radius:8px;font-size:.8rem;font-weight:600;transition:background .2s;white-space:nowrap}
+  .rpt-link:hover{background:#C09530}
+  .wf{position:relative;padding-left:36px}
+  .wf::before{content:'';position:absolute;left:13px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--contract),var(--maint));border-radius:2px}
+  .wf-step{position:relative;margin-bottom:2.2rem;padding-left:1.4rem}
+  .wf-step::before{content:'';position:absolute;left:-30px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--contract);border:4px solid var(--bg);z-index:1}
+  .wf-step.future::before{background:var(--text-light)}
+  .wf-badge{display:inline-block;padding:2px 9px;border-radius:6px;font-size:.7rem;font-weight:700;color:#fff;background:var(--contract);margin-bottom:.4rem}
+  .wf-step.future .wf-badge{background:var(--text-light)}
+  .wf-step h3{font-size:1.05rem;font-weight:700;margin-bottom:.3rem}
+  .wf-step>p{font-size:.85rem;color:var(--text-light)}
+  .wf-detail{background:var(--card-bg);border-radius:10px;padding:.9rem 1.1rem;margin-top:.6rem;box-shadow:0 2px 8px var(--shadow);font-size:.83rem;color:var(--text-light)}
+  .wf-detail ul{list-style:none}.wf-detail li{padding:.15rem 0}.wf-detail li::before{content:'- ';color:var(--contract);font-weight:700}
+  .wf-rpt{display:inline-flex;align-items:center;gap:5px;margin-top:.5rem;color:var(--contract);text-decoration:none;font-size:.83rem;font-weight:600}
+  .wf-rpt:hover{opacity:.7}
+  footer{text-align:center;padding:2.5rem 2rem;background:#3A3A3A;color:rgba(255,255,255,.45);font-size:.78rem}
+  .modal-bg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.4);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:1rem}
+  .modal-bg.on{display:flex}
+  .mdl{background:#fff;border-radius:16px;max-width:500px;width:100%;padding:1.8rem;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:mdl-in .25s ease}
+  @keyframes mdl-in{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+  .mdl-x{position:absolute;top:.8rem;right:.8rem;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--text-light);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .mdl-x:hover{background:rgba(0,0,0,.05)}
+  .mdl-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:18px;font-size:.72rem;font-weight:700;color:#fff;margin-bottom:.8rem}
+  .mdl h2{font-size:1.2rem;font-weight:700;margin-bottom:.4rem}
+  .mdl>p{font-size:.87rem;color:var(--text-light);margin-bottom:.8rem}
+  .tag-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:.8rem}
+  .tag{background:var(--bg);padding:3px 9px;border-radius:5px;font-size:.72rem;color:var(--text-light)}
+  .rel-item{display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:.82rem}
+  .rel-arrow{color:var(--contract);font-weight:700}
+  .rel-desc{margin-left:auto;font-size:.76rem;color:var(--text-light)}
+  .sr{opacity:0;transform:translateY(24px);transition:opacity .5s ease,transform .5s ease}
+  .sr.vis{opacity:1;transform:none}
+  @media(max-width:860px){
+    .three-wrap{height:400px}
+    .lbl{font-size:.65rem!important;padding:5px 10px}
+    .merit-grid{grid-template-columns:1fr}.m-arrow{transform:rotate(90deg)}
+    .obj-cards{grid-template-columns:1fr}
+    .dir-cards{grid-template-columns:1fr 1fr}
+    nav ul{display:none}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">千島エンタープライズ <span>不動産管理システム</span></div>
+  <ul>
+    <li><a href="#hero">データ構造図</a></li>
+    <li><a href="#objects">オブジェクト一覧</a></li>
+    <li><a href="#merit">メリット</a></li>
+    <li><a href="#reports">レポート</a></li>
+    <li><a href="#workflow">データ整備</a></li>
+  </ul>
+</nav>
+
+<!-- ==================== HERO ==================== -->
+<section class="hero" id="hero">
+  <div class="hero-title">
+    <h1>見るだけで分かる！<br><span class="accent">不動産管理システム</span>のデータ構造図</h1>
+    <p>Salesforceで管理しているデータの全体像をご紹介します</p>
+  </div>
+
+  <div class="three-wrap" id="threeWrap">
+    <div class="tooltip3d" id="tooltip3d"></div>
+  </div>
+
+  <div class="label-bar">
+    <div class="lbl lbl-land" data-obj="land"><span class="ic">🗺️</span> 土地（筆）</div>
+    <div class="lbl lbl-land-use" data-obj="land-use"><span class="ic">📐</span> 土地用途</div>
+    <div class="lbl lbl-land-val" data-obj="land-val"><span class="ic">💰</span> 土地評価</div>
+    <div class="lbl lbl-bldg" data-obj="building"><span class="ic">🏢</span> 建物</div>
+    <div class="lbl lbl-room" data-obj="room"><span class="ic">🚪</span> 部屋・区画</div>
+    <div class="lbl lbl-contract" data-obj="contract"><span class="ic">📋</span> 契約（主役）</div>
+    <div class="lbl lbl-account" data-obj="account"><span class="ic">👥</span> 取引先</div>
+    <div class="lbl lbl-maint" data-obj="maint"><span class="ic">🔧</span> メンテナンス</div>
+    <div class="lbl lbl-equip" data-obj="equip"><span class="ic">⚙️</span> 設備</div>
+  </div>
+
+  <p class="hero-hint">ラベルをクリックすると3Dオブジェクトが光り、詳細が表示されます</p>
+</section>
+
+<!-- ==================== OBJECTS ==================== -->
+<section id="objects">
+  <div class="sec-head sr"><h2><span class="n">1</span> オブジェクト一覧</h2><p>Salesforceで管理している9つのデータの「箱」をご紹介します。</p></div>
+  <div class="obj-cards">
+    <div class="ocard c-land sr"><div class="oc-ic">🗺️</div><h3>土地</h3><div class="oc-sub">Land ― すべての基盤</div><p>所有している土地を<strong>一筆単位</strong>で管理します。所在地・面積・簿価・所有法人・担当者（AM/PM）などの基本情報を保持しています。</p></div>
+    <div class="ocard c-land-use sr"><div class="oc-ic">📐</div><h3>土地用途</h3><div class="oc-sub">Land Use ― ゾーニング層</div><p>一筆の土地の上に<strong>「建物敷地」「駐車場」「さら地」「水面」</strong>など、どんな用途で使われているかを管理します。</p></div>
+    <div class="ocard c-land-val sr"><div class="oc-ic">💰</div><h3>土地評価</h3><div class="oc-sub">Land Valuation ― 資産価値の記録</div><p>土地用途ごとの<strong>相続税評価額</strong>を管理します。年に1回更新され、評価額の推移を追跡できます。</p></div>
+    <div class="ocard c-account sr"><div class="oc-ic">👥</div><h3>取引先</h3><div class="oc-sub">Account ― 関わるすべての人・会社</div><p>契約者・入居者・保証会社・代行会社・仲介業者・管理会社・施工業者など、<strong>関わるすべての関係者</strong>を管理します。</p></div>
+    <div class="ocard c-bldg sr"><div class="oc-ic">🏢</div><h3>建物</h3><div class="oc-sub">Building ― 所有建物一覧</div><p>所有している建物を一覧で管理します。構造・面積・階数・評価額などに加え、<strong>代表土地</strong>や管理会社も紐づきます。</p></div>
+    <div class="ocard c-room sr"><div class="oc-ic">🚪</div><h3>部屋・区画</h3><div class="oc-sub">Room / Tenant ― 建物内の単位</div><p>建物に紐づく<strong>部屋や区画</strong>を管理します。1つの建物に対して複数の部屋・区画が存在します。</p></div>
+    <div class="ocard c-contract sr"><div class="oc-ic">📋</div><h3>契約</h3><div class="oc-sub">Contract ― すべてを結ぶ主役</div><p><strong>「誰と、どこの物件で契約を結んでいるか」</strong>を管理します。土地・建物・部屋それぞれの物件情報が紐づきます。</p></div>
+    <div class="ocard c-maint sr"><div class="oc-ic">🔧</div><h3>メンテナンス</h3><div class="oc-sub">Maintenance ― 修繕・工事の履歴</div><p>建物・土地・部屋に対する<strong>修繕・工事の履歴</strong>を管理します。業者・見積金額・工期などを記録します。</p></div>
+    <div class="ocard c-equip sr"><div class="oc-ic">⚙️</div><h3>設備</h3><div class="oc-sub">Equipment ― 設備管理</div><p>建物に紐づく<strong>設備情報</strong>を管理します。種類・メーカー・更新期限などを記録し、計画的な更新に活用します。</p></div>
+  </div>
+</section>
+
+<!-- ==================== MERIT ==================== -->
+<section id="merit">
+  <div class="sec-head sr"><h2><span class="n">2</span> Salesforceでデータを管理するメリット</h2><p>Excelでバラバラに管理していたデータを、構造的に一元管理できるようになりました。</p></div>
+  <div class="merit-grid sr">
+    <div class="mbox before"><h3>🗂️ これまで（Excel管理）</h3><ul><li>データが複数のファイルに分散</li><li>土地と契約の関連性が見えにくい</li><li>横断的な確認は手作業で突合</li><li>最新データがどれか分かりにくい</li></ul></div>
+    <div class="m-arrow">→</div>
+    <div class="mbox after"><h3>☁️ Salesforce導入後</h3><ul><li>すべてのデータが1つの場所に</li><li>データ同士が紐づけで自動連携</li><li>どの方向からでもデータを辿れる</li><li>常に最新のデータにアクセス可能</li></ul></div>
+  </div>
+  <h3 class="sr" style="font-size:1.05rem;font-weight:700;margin-bottom:1rem;text-align:center">どの方向からでもデータを辿れます</h3>
+  <div class="dir-cards sr">
+    <div class="dir-card"><div class="dir-from" style="background:var(--contract)">契約から見る</div><div class="dir-arrow">↓</div><div class="dir-to">この契約は<strong>どの部屋？どの建物？どの土地？</strong><br>契約者は？入居者は？</div></div>
+    <div class="dir-card"><div class="dir-from" style="background:var(--land)">土地から見る</div><div class="dir-arrow">↓</div><div class="dir-to">この土地には<strong>どんな用途がある？</strong><br>どの契約が紐づいている？</div></div>
+    <div class="dir-card"><div class="dir-from" style="background:var(--bldg)">建物から見る</div><div class="dir-arrow">↓</div><div class="dir-to">この建物には<strong>どんな部屋がある？</strong><br>メンテナンス履歴は？設備一覧は？</div></div>
+    <div class="dir-card"><div class="dir-from" style="background:var(--account)">取引先から見る</div><div class="dir-arrow">↓</div><div class="dir-to">この会社（個人）は<strong>どの契約に関わっている？</strong></div></div>
+  </div>
+</section>
+
+<!-- ==================== REPORTS ==================== -->
+<section id="reports">
+  <div class="sec-head sr"><h2><span class="n">3</span> レポート機能</h2><p>今までExcelで帳票として作成していたデータが、Salesforceのレポートとしてそのまま出力できるようになりました。以下はサンプルレポートです。</p></div>
+  <div class="rpt-list">
+    <div class="rpt sr"><div class="rpt-info"><div class="rpt-icon" style="background:var(--land-use)">🅿️</div><div><h4>所有駐車場一覧</h4><div class="rpt-desc">所有している駐車場が一覧で確認できます</div></div></div><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000qqAmv2AE/view?queryScope=userFolders" target="_blank" class="rpt-link">レポートを開く →</a></div>
+    <div class="rpt sr"><div class="rpt-info"><div class="rpt-icon" style="background:var(--land)">🏛️</div><div><h4>固都税リスト</h4><div class="rpt-desc">土地に対する固都税が年次で見れます</div></div></div><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000qsU3B2AU/view?queryScope=userFolders" target="_blank" class="rpt-link">レポートを開く →</a></div>
+    <div class="rpt sr"><div class="rpt-info"><div class="rpt-icon" style="background:var(--maint)">🔧</div><div><h4>見積もり一覧表</h4><div class="rpt-desc">各業者に対しての工事にかかった費用の請求見積もりが見れます</div></div></div><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000qRwl72AC/view?queryScope=userFolders" target="_blank" class="rpt-link">レポートを開く →</a></div>
+    <div class="rpt sr"><div class="rpt-info"><div class="rpt-icon" style="background:var(--contract)">📋</div><div><h4>契約者情報一覧</h4><div class="rpt-desc">各契約者がどの部屋、建物、土地に対して契約をしているかの一覧が見れます</div></div></div><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000siVfM2AU/view?queryScope=userFolders" target="_blank" class="rpt-link">レポートを開く →</a></div>
+    <div class="rpt sr"><div class="rpt-info"><div class="rpt-icon" style="background:var(--account)">🏢</div><div><h4>各社ごとの水面、路線価、倍率、建物一覧</h4><div class="rpt-desc">各社ごとの所有土地、建物などが一覧で見れます</div></div></div><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Folder/00lRB00000HYnAzYAL/view?queryScope=userFolders" target="_blank" class="rpt-link">レポートを開く →</a></div>
+  </div>
+</section>
+
+<!-- ==================== WORKFLOW ==================== -->
+<section id="workflow">
+  <div class="sec-head sr"><h2><span class="n">4</span> データ整備の進め方</h2><p>保守フェーズ移行に向けて、以下の順序でデータをきれいにしていきます。</p></div>
+  <div class="wf sr">
+    <div class="wf-step"><div class="wf-badge">工程 ①</div><h3>建物 → 代表土地の紐付け</h3><p>建物画面から、その建物が建っている代表土地を選択・紐付けする作業です。</p><div class="wf-detail"><p><strong>ポイント：</strong>担当者（AM/PM）は土地単位で決まっているため、代表土地を紐付けることで担当AM/PMが土地から自動で建物にも反映されます。</p></div><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000sdTsf2AE/view?queryScope=userFolders" target="_blank" class="wf-rpt">📊 作業用レポートを開く →</a></div>
+    <div class="wf-step"><div class="wf-badge">工程 ②</div><h3>建物 → 土地用途の紐付け</h3><p>建物と土地用途を紐付けて、どの土地用途の上にどの建物が建っているかを明確にします。</p><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000sxXP32AM/view?queryScope=userFolders" target="_blank" class="wf-rpt">📊 作業用レポート①を開く →</a><br><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000sxY8D2AU/view?queryScope=userFolders" target="_blank" class="wf-rpt">📊 作業用レポート②を開く →</a></div>
+    <div class="wf-step"><div class="wf-badge">工程 ③</div><h3>土地に関する契約の紐付け</h3><p>契約に対して、該当する土地用途を紐付けます。</p><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000rWdpL2AS/view?queryScope=userFolders" target="_blank" class="wf-rpt">📊 作業用レポート①を開く →</a><br><a href="https://ability-saas-2916.lightning.force.com/lightning/r/Report/00ORB00000rXDZR2A4/view?queryScope=userFolders" target="_blank" class="wf-rpt">📊 作業用レポート②を開く →</a></div>
+    <div class="wf-step future"><div class="wf-badge">工程 ④</div><h3>部屋・メンテナンス・設備データの新規作成</h3><p>工程①〜③の完了後に着手します。</p><div class="wf-detail"><p>現状は契約ベースで部屋データが作られているため、実態との差異がある箇所があります。データが整った段階で着手します。</p></div></div>
+  </div>
+</section>
+
+<footer><p>千島エンタープライズ 不動産管理システム｜Salesforce データ構造ガイド</p></footer>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="mdl" id="mdl">
+    <button class="mdl-x" id="mdlX">&times;</button>
+    <div id="mdlBody"></div>
+  </div>
+</div>
+
+<!-- ==================== THREE.JS ==================== -->
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const wrap = document.getElementById('threeWrap');
+const W = wrap.clientWidth, H = wrap.clientHeight;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 0);
+wrap.insertBefore(renderer.domElement, wrap.firstChild);
+
+const scene = new THREE.Scene();
+const pivot = new THREE.Group();
+scene.add(pivot);
+
+const aspect = W / H;
+const frustum = 12;
+const camera = new THREE.OrthographicCamera(
+  -frustum * aspect, frustum * aspect,
+  frustum, -frustum, 0.1, 100
+);
+const CAM_DIR = new THREE.Vector3(14, 12, 14);
+const DEFAULT_LOOK = new THREE.Vector3(0, 2, 0);
+camera.position.copy(CAM_DIR).add(DEFAULT_LOOK);
+camera.lookAt(DEFAULT_LOOK);
+camera.updateProjectionMatrix();
+
+const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+scene.add(ambient);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+dirLight.position.set(10, 18, 12);
+scene.add(dirLight);
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.25);
+fillLight.position.set(-8, 6, -6);
+scene.add(fillLight);
+
+// --- Helpers ---
+function hexColor(hex) { return new THREE.Color(hex); }
+const meshGroups = {};
+function tag(mesh, objKey) {
+  mesh.userData.objKey = objKey;
+  if (!meshGroups[objKey]) meshGroups[objKey] = [];
+  meshGroups[objKey].push(mesh);
+  return mesh;
+}
+function makeBox(w, h, d, color, x, y, z, objKey) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: hexColor(color) }));
+  mesh.position.set(x, y, z); pivot.add(mesh);
+  if (objKey) tag(mesh, objKey); return mesh;
+}
+function makeBoxMC(w, h, d, topCol, sideCol, x, y, z, objKey) {
+  const mats = [0,1,2,3,4,5].map(i => new THREE.MeshLambertMaterial({ color: hexColor(i===2?topCol:sideCol) }));
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
+  mesh.position.set(x, y, z); pivot.add(mesh);
+  if (objKey) tag(mesh, objKey); return mesh;
+}
+function addWindows(bx, by, bz, bw, bh, bd, cols, rows, color, face, objKey) {
+  const p=0.2, pv=0.25, g=0.08, wd=0.06;
+  if (face==='front') {
+    const cw=(bw-p*2-g*(cols-1))/cols, ch=(bh-pv*2-g*(rows-1))/rows;
+    for (let r=0;r<rows;r++) for(let c=0;c<cols;c++)
+      makeBox(cw,ch,wd,color, bx-bw/2+p+c*(cw+g)+cw/2, by+bh-pv-r*(ch+g)-ch/2, bz+bd/2+wd/2, objKey);
+  } else {
+    const cw=(bd-p*2-g*(cols-1))/cols, ch=(bh-pv*2-g*(rows-1))/rows;
+    for (let r=0;r<rows;r++) for(let c=0;c<cols;c++)
+      makeBox(wd,ch,cw,color, bx+bw/2+wd/2, by+bh-pv-r*(ch+g)-ch/2, bz-bd/2+p+c*(cw+g)+cw/2, objKey);
+  }
+}
+
+// --- Ground shadow ---
+const sh = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ color:0, transparent:true, opacity:0.05 }));
+sh.rotation.x=-Math.PI/2; sh.position.y=-0.01; pivot.add(sh);
+
+// === LAND (土地) ===
+const landH=1.0;
+makeBoxMC(13, landH, 13, '#A08868', '#7A6648', 0, landH/2, 0, 'land');
+
+// === LAND USE (土地用途) ===
+const luH=0.5, luY=landH+luH/2, luGap=0.15, luSize=(12-luGap)/2, luOff=(luSize+luGap)/2;
+makeBoxMC(luSize, luH, luSize, '#5E9B4B', '#4A7E3A', -luOff, luY, -luOff, 'land-use');
+makeBoxMC(luSize, luH, luSize, '#7AB868', '#5FA050',  luOff, luY, -luOff, 'land-use');
+makeBoxMC(luSize, luH, luSize, '#8CC87A', '#6FAA60', -luOff, luY,  luOff, 'land-use');
+makeBoxMC(luSize, luH, luSize, '#6BA8B8', '#4F8A9A',  luOff, luY,  luOff, 'land-use');
+
+const baseY=landH+luH;
+
+// === BUILDINGS (建物) ===
+const aW=3, aH=8, aD=2.5, aX=-2.5, aZ=-2.5;
+makeBoxMC(aW, aH, aD, '#686868', '#4A4A4A', aX, baseY+aH/2, aZ, 'building');
+addWindows(aX, baseY, aZ, aW, aH, aD, 3, 6, '#E8D5A8', 'front', 'room');
+addWindows(aX, baseY, aZ, aW, aH, aD, 2, 6, '#E0CFA0', 'right', 'room');
+
+const bW=3.5, bH=6, bD=2.2, bX=1.8, bZ=-2.2;
+makeBoxMC(bW, bH, bD, '#707070', '#525252', bX, baseY+bH/2, bZ, 'building');
+addWindows(bX, baseY, bZ, bW, bH, bD, 4, 5, '#E8D5A8', 'front', 'room');
+addWindows(bX, baseY, bZ, bW, bH, bD, 2, 5, '#E0CFA0', 'right', 'room');
+
+const cW=2.8, cH=4, cD=3, cX=-1.0, cZ=1.8;
+makeBoxMC(cW, cH, cD, '#6A6A6A', '#4C4C4C', cX, baseY+cH/2, cZ, 'building');
+addWindows(cX, baseY, cZ, cW, cH, cD, 3, 3, '#E8D5A8', 'front', 'room');
+addWindows(cX, baseY, cZ, cW, cH, cD, 3, 3, '#E0CFA0', 'right', 'room');
+
+// === EQUIPMENT (設備) — rooftop units ===
+makeBoxMC(0.8, 0.7, 0.8, '#5589B8', '#3A6FA0', aX+0.5, baseY+aH+0.35, aZ+0.3, 'equip');
+makeBoxMC(0.5, 0.9, 0.5, '#4A7FB5', '#335F85', aX-0.7, baseY+aH+0.45, aZ-0.4, 'equip');
+makeBoxMC(1.0, 0.5, 0.6, '#5589B8', '#3A6FA0', bX+0.3, baseY+bH+0.25, bZ+0.2, 'equip');
+makeBoxMC(0.5, 0.6, 0.5, '#4A90C8', '#3A78A8', bX-0.8, baseY+bH+0.3, bZ-0.3, 'equip');
+
+// === MAINTENANCE (メンテナンス) — scaffolding ===
+const sX=cX-cW/2-0.8, sZ=cZ;
+makeBox(0.12, cH+1, 0.12, '#4A7FB5', sX, baseY+(cH+1)/2, sZ-1.0, 'maint');
+makeBox(0.12, cH+1, 0.12, '#4A7FB5', sX, baseY+(cH+1)/2, sZ+1.0, 'maint');
+for (let i=0;i<4;i++) makeBox(0.6,0.1,2.2,'#3560A0', sX+0.2, baseY+0.8+i*1.1, sZ, 'maint');
+makeBox(0.08,cH+0.5,0.08,'#6198CC', sX+0.4, baseY+(cH+0.5)/2, sZ+0.85, 'maint');
+// Crane arm on top
+makeBox(0.1, 0.1, 2.5, '#4A7FB5', sX, baseY+cH+1.1, sZ, 'maint');
+makeBox(0.1, 1.5, 0.1, '#3560A0', sX, baseY+cH+0.3, sZ-1.2, 'maint');
+
+// === LAND VALUATION (土地評価) — bar chart on land-use zone ===
+const lvX=luOff+0.5, lvZ=luOff+0.5;
+makeBoxMC(2.2, 0.2, 1.8, '#E8A44A', '#C4803A', lvX, baseY+0.1, lvZ, 'land-val');
+makeBox(0.5, 1.0, 0.5, '#C47030', lvX-0.6, baseY+0.7, lvZ, 'land-val');
+makeBox(0.5, 1.8, 0.5, '#E8A44A', lvX, baseY+1.1, lvZ, 'land-val');
+makeBox(0.5, 1.3, 0.5, '#D4874E', lvX+0.6, baseY+0.85, lvZ, 'land-val');
+
+// === CONTRACT (契約) — golden desk+document in front open area ===
+const ctX=3.5, ctZ=4.5;
+makeBoxMC(2.8, 0.5, 2, '#D4A843', '#B08828', ctX, baseY+0.25, ctZ, 'contract');
+makeBoxMC(2.2, 0.08, 1.5, '#F5DFA0', '#D4B870', ctX, baseY+0.58, ctZ, 'contract');
+makeBoxMC(2.0, 0.08, 1.3, '#FFF0C8', '#E8D090', ctX, baseY+0.66, ctZ, 'contract');
+makeBox(0.45, 0.45, 0.45, '#C0392B', ctX+0.6, baseY+0.92, ctZ-0.3, 'contract');
+makeBox(0.06, 0.06, 1.1, '#8B4513', ctX-0.3, baseY+0.78, ctZ+0.2, 'contract');
+
+// === ACCOUNT (取引先) — group of people near contract ===
+const apX=-4, apZ=4.5;
+makeBoxMC(0.7, 1.6, 0.7, '#9678C0', '#6B4E97', apX, baseY+0.8, apZ, 'account');
+makeBoxMC(0.5, 0.5, 0.5, '#B898E0', '#8668B0', apX, baseY+1.85, apZ, 'account');
+makeBoxMC(0.7, 1.2, 0.7, '#8668B0', '#5E4890', apX+1.0, baseY+0.6, apZ+0.8, 'account');
+makeBoxMC(0.5, 0.5, 0.5, '#A888D0', '#7858A0', apX+1.0, baseY+1.45, apZ+0.8, 'account');
+makeBoxMC(0.6, 0.9, 0.6, '#7B5EA7', '#5A4080', apX+0.3, baseY+0.45, apZ+1.5, 'account');
+makeBoxMC(0.45, 0.45, 0.45, '#9B7EC7', '#7B5EA7', apX+0.3, baseY+1.12, apZ+1.5, 'account');
+
+// --- Save original materials ---
+const origEmissive = new Map();
+for (const meshes of Object.values(meshGroups))
+  for (const m of meshes) {
+    const mats = Array.isArray(m.material)?m.material:[m.material];
+    origEmissive.set(m, mats.map(mt=>mt.emissive.clone()));
+  }
+
+const objMeta = {
+  'land':     { name: '土地（筆）', icon: '🗺️', color: '#8B7355', sub: 'すべての基盤' },
+  'land-use': { name: '土地用途', icon: '📐', color: '#5E9B4B', sub: '建物敷地・駐車場・さら地等' },
+  'land-val': { name: '土地評価', icon: '💰', color: '#D4874E', sub: '年次の相続税評価額' },
+  'building': { name: '建物', icon: '🏢', color: '#5A5A5A', sub: '所有建物の管理' },
+  'room':     { name: '部屋・区画', icon: '🚪', color: '#B89A6A', sub: '建物内の各部屋' },
+  'equip':    { name: '設備', icon: '⚙️', color: '#3A6FA0', sub: '屋上設備・空調等' },
+  'maint':    { name: 'メンテナンス', icon: '🔧', color: '#4A7FB5', sub: '修繕・工事の履歴' },
+  'contract': { name: '契約', icon: '📋', color: '#D4A843', sub: '誰と・どこの物件で' },
+  'account':  { name: '取引先', icon: '👥', color: '#7B5EA7', sub: '契約者・業者・保証会社等' },
+};
+// --- Save original state for all meshes ---
+const origState = new Map();
+for (const meshes of Object.values(meshGroups))
+  for (const m of meshes) {
+    const mats = Array.isArray(m.material)?m.material:[m.material];
+    origState.set(m, {
+      emissive: mats.map(mt => mt.emissive.clone()),
+      opacity: mats.map(mt => ({ o: mt.opacity, t: mt.transparent })),
+      scale: m.scale.clone()
+    });
+  }
+
+// --- Highlight: make target glow + scale up, others nearly invisible ---
+function setHighlight(key) {
+  // Reset all
+  for (const meshes of Object.values(meshGroups))
+    for (const m of meshes) {
+      const mats = Array.isArray(m.material)?m.material:[m.material];
+      const s = origState.get(m);
+      mats.forEach((mt, i) => { mt.emissive.copy(s.emissive[i]); mt.opacity=s.opacity[i].o; mt.transparent=s.opacity[i].t; });
+      m.scale.copy(s.scale);
+    }
+  if (key && meshGroups[key]) {
+    // Dim others
+    for (const [k, meshes] of Object.entries(meshGroups)) {
+      if (k===key) continue;
+      for (const m of meshes) {
+        const mats = Array.isArray(m.material)?m.material:[m.material];
+        mats.forEach(mt => { mt.transparent=true; mt.opacity=0.06; });
+      }
+    }
+    // Glow + scale target
+    for (const m of meshGroups[key]) {
+      const mats = Array.isArray(m.material)?m.material:[m.material];
+      mats.forEach(mt => { mt.emissive.set(0x666666); });
+      m.scale.copy(origState.get(m).scale).multiplyScalar(1.12);
+    }
+  }
+  dirty = true;
+}
+
+// --- Camera zoom (simple, no pivot rotation involved) ---
+let targetZoom = 1.0;
+let targetLook = DEFAULT_LOOK.clone();
+let curZoom = 1.0;
+let curLook = DEFAULT_LOOK.clone();
+let dirty = true;
+
+function zoomTo(key) {
+  if (key && meshGroups[key]) {
+    const box = new THREE.Box3();
+    for (const m of meshGroups[key]) box.expandByPoint(m.position);
+    const center = new THREE.Vector3(); box.getCenter(center);
+    const size = new THREE.Vector3(); box.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z, 2);
+    targetLook.copy(center);
+    targetZoom = Math.min(2.8, Math.max(1.5, 9 / maxDim));
+  } else {
+    targetLook.copy(DEFAULT_LOOK);
+    targetZoom = 1.0;
+  }
+}
+
+// --- Tooltip on 3D hover ---
+const tooltipEl = document.getElementById('tooltip3d');
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const allInteractive = [];
+for (const ms of Object.values(meshGroups)) allInteractive.push(...ms);
+
+wrap.addEventListener('mousemove', (e) => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y = -((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(allInteractive);
+  if (hits.length > 0) {
+    const key = hits[0].object.userData.objKey, meta = objMeta[key];
+    if (meta) {
+      renderer.domElement.style.cursor = 'pointer';
+      tooltipEl.style.background = meta.color;
+      tooltipEl.innerHTML = meta.icon+' '+meta.name+'<span class="tip-sub">'+meta.sub+'</span>';
+      tooltipEl.classList.add('show');
+      tooltipEl.style.left = (e.clientX-rect.left+16)+'px';
+      tooltipEl.style.top = (e.clientY-rect.top-10)+'px';
+    }
+  } else {
+    renderer.domElement.style.cursor = 'default';
+    tooltipEl.classList.remove('show');
+  }
+});
+wrap.addEventListener('mouseleave', () => { renderer.domElement.style.cursor='default'; tooltipEl.classList.remove('show'); });
+
+// --- Animation loop: smooth camera lerp, NO rotation ---
+function animate() {
+  requestAnimationFrame(animate);
+  // Lerp zoom & lookAt
+  curZoom += (targetZoom - curZoom) * 0.08;
+  curLook.lerp(targetLook, 0.08);
+  camera.zoom = curZoom;
+  camera.updateProjectionMatrix();
+  camera.position.copy(CAM_DIR).add(curLook);
+  camera.lookAt(curLook);
+  renderer.render(scene, camera);
+}
+renderer.render(scene, camera);
+animate();
+
+// --- Label bar interaction ---
+let activeKey = null;
+
+function resetAll() {
+  activeKey = null;
+  setHighlight(null);
+  zoomTo(null);
+  document.querySelectorAll('.label-bar .lbl').forEach(l => l.classList.remove('active'));
+}
+
+function activateKey(key) {
+  activeKey = key;
+  setHighlight(key);
+  zoomTo(key);
+  document.querySelectorAll('.label-bar .lbl').forEach(l => l.classList.remove('active'));
+  const lbl = document.querySelector(`.label-bar .lbl[data-obj="${key}"]`);
+  if (lbl) lbl.classList.add('active');
+}
+
+document.querySelectorAll('.label-bar .lbl').forEach(el => {
+  const key = el.dataset.obj;
+
+  // HOVER → highlight + zoom
+  el.addEventListener('mouseenter', () => {
+    activateKey(key);
+  });
+  el.addEventListener('mouseleave', () => {
+    // Only reset if modal is NOT open
+    const mbg = document.getElementById('modalBg');
+    if (!mbg || !mbg.classList.contains('on')) {
+      resetAll();
+    }
+  });
+
+  // CLICK → open modal (highlight/zoom already done by hover)
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    activateKey(key);
+    if (typeof showModal === 'function') showModal(key);
+  });
+});
+
+// Click 3D object → open modal
+wrap.addEventListener('click', (e) => {
+  if (e.target !== renderer.domElement) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y = -((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(allInteractive);
+  if (hits.length > 0) {
+    const key = hits[0].object.userData.objKey;
+    activateKey(key);
+    if (typeof showModal === 'function') showModal(key);
+  }
+});
+
+// Expose resetAll to non-module scope for modal close
+window._reset3D = resetAll;
+
+// --- Resize ---
+window.addEventListener('resize', () => {
+  const w=wrap.clientWidth, h=wrap.clientHeight, a=w/h;
+  camera.left=-frustum*a; camera.right=frustum*a;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  dirty = true;
+});
+</script>
+
+<!-- ==================== MODAL & SCROLL (non-module) ==================== -->
+<script>
+const D={
+  land:{name:'土地',color:'#8B7355',icon:'🗺️',desc:'所有している土地を<strong>一筆単位</strong>で管理するデータです。すべてのデータの基盤となります。',fields:['所在地','公簿面積(㎡)','実測面積(㎡)','簿価','所有法人名','地目','担当者(AM)','担当者(PM)'],rels:[{to:'土地用途',d:'←',t:'この土地にどんな用途があるか'},{to:'建物',d:'←',t:'この土地の上にどの建物があるか'},{to:'メンテナンス',d:'←',t:'この土地のメンテナンス履歴'}]},
+  'land-use':{name:'土地用途',color:'#5E9B4B',icon:'📐',desc:'一筆の土地に対して、<strong>どんな用途（建物敷地・駐車場・水面・さら地など）</strong>で使われているかを管理します。',fields:['土地用途','使用面積(㎡)','正面路線価','名称','収容台数'],rels:[{to:'土地',d:'→',t:'どの土地の用途か'},{to:'建物',d:'→',t:'この用途の上の建物'},{to:'土地評価',d:'←',t:'年次の評価額'},{to:'契約',d:'←',t:'この用途に紐づく契約'}]},
+  'land-val':{name:'土地評価',color:'#D4874E',icon:'💰',desc:'土地用途ごとの<strong>相続税評価額</strong>を管理します。<strong>年に1回更新</strong>され、評価額の推移を蓄積していきます。',fields:['使用面積(㎡)','価格/㎡','自用評価','評価額','固定資産税評価額','倍率'],rels:[{to:'土地用途',d:'→',t:'どの土地用途の評価か'}]},
+  building:{name:'建物',color:'#5A5A5A',icon:'🏢',desc:'所有している建物を一覧で管理します。構造・面積・階数などの基本情報に加え、<strong>代表土地</strong>や管理会社も紐づきます。',fields:['名称','建物コード','構造','階数','延床面積(㎡)','評価額','建築年月日','担当者(AM)','担当者(PM)','所有法人名'],rels:[{to:'土地',d:'→',t:'代表土地'},{to:'取引先',d:'→',t:'管理会社'},{to:'部屋・区画',d:'←',t:'この建物の部屋一覧'},{to:'契約',d:'←',t:'この建物の契約'},{to:'メンテナンス',d:'←',t:'メンテナンス履歴'},{to:'設備',d:'←',t:'設備一覧'}]},
+  room:{name:'部屋・区画',color:'#B89A6A',icon:'🚪',desc:'建物に紐づく<strong>部屋や区画の単位</strong>を管理します。1つの建物に対して複数の部屋・区画が並びます。',fields:['物件コード','建物名'],rels:[{to:'建物',d:'→',t:'所属する建物'},{to:'契約',d:'←',t:'この部屋の契約'},{to:'メンテナンス',d:'←',t:'メンテナンス履歴'}]},
+  contract:{name:'契約',color:'#D4A843',icon:'📋',desc:'<strong>「誰と、どこの物件（土地・建物・部屋）で契約を結んでいるか」</strong>を管理する、最も多くのデータと繋がる"主役"です。',fields:['賃貸契約コード','賃貸契約名','種別','契約期間開始','契約期間終了','賃料','共益費','状態'],rels:[{to:'取引先',d:'→',t:'契約者・入居者・保証会社 等'},{to:'建物',d:'→',t:'建物の契約'},{to:'土地用途',d:'→',t:'土地の契約（中間テーブル経由）'},{to:'部屋・区画',d:'→',t:'部屋の契約（中間テーブル経由）'}]},
+  account:{name:'取引先',color:'#7B5EA7',icon:'👥',desc:'契約に関わるすべての関係者を管理します。<strong>契約者・入居者・保証会社・代行会社・仲介業者・管理会社・施工業者</strong>など、複数の役割を持ちます。',fields:['取引先名','電話番号','種別'],rels:[{to:'契約',d:'←',t:'関わっている契約'},{to:'建物',d:'←',t:'管理している建物'},{to:'メンテナンス',d:'←',t:'施工業者として'},{to:'設備',d:'←',t:'施工業者として'}]},
+  maint:{name:'メンテナンス',color:'#4A7FB5',icon:'🔧',desc:'建物・土地・部屋に対する<strong>修繕・工事の履歴</strong>を管理します。業者・見積金額・支払金額・工期を記録します。',fields:['工事修理名称','メンテナンス種別','大項目','中項目','開始予定日','完了予定日','見積金額','最終支払金額'],rels:[{to:'建物',d:'→',t:'対象建物'},{to:'土地',d:'→',t:'対象土地'},{to:'部屋・区画',d:'→',t:'対象部屋'},{to:'取引先',d:'→',t:'施工業者'}]},
+  equip:{name:'設備',color:'#3A6FA0',icon:'⚙️',desc:'建物に紐づく<strong>設備情報</strong>を管理します。設備の種類・メーカー・更新期限を記録し、計画的な更新に活用します。',fields:['設備大項目','設備中項目','設備名','メーカー','更新日付','更新期限'],rels:[{to:'建物',d:'→',t:'所有建物'},{to:'取引先',d:'→',t:'施工業者'}]}
+};
+const mbg=document.getElementById('modalBg'),mbody=document.getElementById('mdlBody');
+function showModal(k){const o=D[k];if(!o)return;
+  mbody.innerHTML='<div class="mdl-badge" style="background:'+o.color+'">'+o.icon+' '+o.name+'</div><h2>'+o.name+'</h2><p>'+o.desc+'</p><div style="font-size:.78rem;font-weight:600;margin-bottom:.3rem;color:var(--text-light)">管理している項目</div><div class="tag-wrap">'+o.fields.map(function(f){return'<span class="tag">'+f+'</span>'}).join('')+'</div><div style="font-size:.78rem;font-weight:600;margin-bottom:.3rem;color:var(--text-light)">他のデータとの繋がり</div>'+o.rels.map(function(r){return'<div class="rel-item"><span class="rel-arrow">'+r.d+'</span><strong>'+r.to+'</strong><span class="rel-desc">'+r.t+'</span></div>'}).join('');
+  mbg.classList.add('on')}
+function closeModal(){mbg.classList.remove('on');if(window._reset3D)window._reset3D();}
+mbg.addEventListener('click',function(e){if(e.target===mbg)closeModal()});
+document.getElementById('mdlX').addEventListener('click',function(){closeModal()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
+document.querySelectorAll('[data-obj]').forEach(function(el){el.addEventListener('click',function(){showModal(el.dataset.obj)})});
+
+// Scroll reveal
+var obs=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add('vis')})},{threshold:.08});
+document.querySelectorAll('.sr').forEach(function(el){obs.observe(el)});
+setTimeout(function(){document.querySelectorAll('.sr').forEach(function(el){el.classList.add('vis')})},1500);
+</script>
+</body>
+</html>
